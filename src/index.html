@@ -2031,44 +2031,49 @@ async function handleDenial(denyParam) {
 
 // ===== GROUP =====
 async function joinGroup() {
-  const groupId = groupSelectInstance ? groupSelectInstance.getSelected() : null;
-  if (!groupId) { showToast('Please select a group'); return; }
-  currentGroup = groupId;
+  try {
+    const groupId = groupSelectInstance ? groupSelectInstance.getSelected() : null;
+    if (!groupId) { showToast('Please select a group'); return; }
+    currentGroup = groupId;
 
-  // Load group to check if user is a manager
-  const groupDoc = await db.collection('groups').doc(groupId).get();
-  const managers = groupDoc.exists ? (groupDoc.data().managers || []) : [];
+    // Load group to check if user is a manager
+    const groupDoc = await db.collection('groups').doc(groupId).get();
+    const managers = groupDoc.exists ? (groupDoc.data().managers || []) : [];
 
-  if (managers.includes(currentUser.email)) {
-    // Managers auto-approve: add to members and proceed
-    await db.collection('groups').doc(groupId).collection('members').doc(currentUser.uid).set({
-      email: currentUser.email,
-      displayName: currentUser.displayName || currentUser.email,
-      joinedAt: firebase.firestore.FieldValue.serverTimestamp()
-    });
-    await db.collection('users').doc(currentUser.uid).set({ selectedGroup: groupId }, { merge: true });
-    loadVotingScreen();
-  } else {
-    // Check if already a member
-    const memberDoc = await db.collection('groups').doc(groupId).collection('members').doc(currentUser.uid).get();
-    if (memberDoc.exists) {
+    if (managers.includes(currentUser.email)) {
+      // Managers auto-approve: add to members and proceed
+      await db.collection('groups').doc(groupId).collection('members').doc(currentUser.uid).set({
+        email: currentUser.email,
+        displayName: currentUser.displayName || currentUser.email,
+        joinedAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
       await db.collection('users').doc(currentUser.uid).set({ selectedGroup: groupId }, { merge: true });
       loadVotingScreen();
-      return;
-    }
-    // Check if already pending
-    const pendingDoc = await db.collection('groups').doc(groupId).collection('pendingMembers').doc(currentUser.uid).get();
-    if (pendingDoc.exists) {
+    } else {
+      // Check if already a member
+      const memberDoc = await db.collection('groups').doc(groupId).collection('members').doc(currentUser.uid).get();
+      if (memberDoc.exists) {
+        await db.collection('users').doc(currentUser.uid).set({ selectedGroup: groupId }, { merge: true });
+        loadVotingScreen();
+        return;
+      }
+      // Check if already pending
+      const pendingDoc = await db.collection('groups').doc(groupId).collection('pendingMembers').doc(currentUser.uid).get();
+      if (pendingDoc.exists) {
+        showPendingState();
+        return;
+      }
+      // Create pending request
+      await db.collection('groups').doc(groupId).collection('pendingMembers').doc(currentUser.uid).set({
+        email: currentUser.email,
+        displayName: currentUser.displayName || currentUser.email,
+        requestedAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
       showPendingState();
-      return;
     }
-    // Create pending request
-    await db.collection('groups').doc(groupId).collection('pendingMembers').doc(currentUser.uid).set({
-      email: currentUser.email,
-      displayName: currentUser.displayName || currentUser.email,
-      requestedAt: firebase.firestore.FieldValue.serverTimestamp()
-    });
-    showPendingState();
+  } catch (error) {
+    console.error('Failed to join group:', error);
+    showToast('Unable to join this group. Please try again.');
   }
 }
 
