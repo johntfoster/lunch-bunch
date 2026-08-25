@@ -153,7 +153,12 @@ def resubmit() -> None:
     version_string = version["attributes"].get("versionString")
     print(f"Submitting iOS version {version_string} ({version_id}) with build {build['id']}")
     submissions = get_review_submissions(os.environ["ASC_APP_ID"])
-    submissions_with_items = [submission for submission in submissions if submission["reviewItems"]]
+    submissions_with_items = [
+        submission
+        for submission in submissions
+        if submission["reviewItems"]
+        and submission["attributes"].get("state") != "COMPLETE"
+    ]
     if len(submissions_with_items) == 1:
         submission_id = submissions_with_items[0]["id"]
         print(f"Reusing review submission: {submission_id}")
@@ -212,6 +217,17 @@ def resubmit() -> None:
         f"Review submission state: "
         f"{submitted.get('data', {}).get('attributes', {}).get('state')}"
     )
+
+    # Remove only empty READY_FOR_REVIEW drafts. The current one was created by a
+    # failed automation attempt before the existing rejected submission was found.
+    for draft in submissions:
+        if (
+            draft["id"] != submission_id
+            and not draft["reviewItems"]
+            and draft["attributes"].get("state") == "READY_FOR_REVIEW"
+        ):
+            request("DELETE", f"/reviewSubmissions/{draft['id']}")
+            print(f"Removed empty review submission: {draft['id']}")
 
 
 if __name__ == "__main__":
