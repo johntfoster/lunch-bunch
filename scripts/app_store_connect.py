@@ -62,18 +62,16 @@ def list_all(path: str, params: dict[str, str]) -> list[dict[str, Any]]:
 def inspect() -> list[dict[str, Any]]:
     app_id = os.environ["ASC_APP_ID"]
     versions = list_all(
-        "/appStoreVersions",
+        f"/apps/{app_id}/appStoreVersions",
         {
-            "filter[app]": app_id,
             "filter[platform]": "IOS",
             "include": "build,appStoreVersionSubmission",
             "limit": "50",
         },
     )
     builds = list_all(
-        "/builds",
+        f"/apps/{app_id}/builds",
         {
-            "filter[app]": app_id,
             "sort": "-uploadedDate",
             "limit": "10",
         },
