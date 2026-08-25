@@ -59,6 +59,19 @@ def list_all(path: str, params: dict[str, str]) -> list[dict[str, Any]]:
     return items
 
 
+def get_review_submissions(app_id: str) -> list[dict[str, Any]]:
+    submissions = list_all(
+        f"/apps/{app_id}/reviewSubmissions",
+        {"limit": "50"},
+    )
+    for submission in submissions:
+        submission["reviewItems"] = list_all(
+            f"/reviewSubmissions/{submission['id']}/items",
+            {"limit": "50"},
+        )
+    return submissions
+
+
 def inspect() -> list[dict[str, Any]]:
     app_id = os.environ["ASC_APP_ID"]
     versions = list_all(
@@ -76,6 +89,7 @@ def inspect() -> list[dict[str, Any]]:
         },
     )
     builds.sort(key=lambda build: build["attributes"].get("uploadedDate", ""), reverse=True)
+    submissions = get_review_submissions(app_id)
 
     print("iOS versions:")
     for version in versions:
@@ -100,6 +114,15 @@ def inspect() -> list[dict[str, Any]]:
             f"- id={build['id']} version={attrs.get('version')} "
             f"uploaded={attrs.get('uploadedDate')} expired={attrs.get('expired')} "
             f"processingState={attrs.get('processingState')}"
+        )
+
+    print("Review submissions:")
+    for submission in submissions:
+        attrs = submission["attributes"]
+        item_ids = ",".join(item["id"] for item in submission["reviewItems"]) or "none"
+        print(
+            f"- id={submission['id']} state={attrs.get('state')} "
+            f"platform={attrs.get('platform')} items={item_ids}"
         )
     return versions
 
@@ -129,42 +152,50 @@ def resubmit() -> None:
     version_id = version["id"]
     version_string = version["attributes"].get("versionString")
     print(f"Submitting iOS version {version_string} ({version_id}) with build {build['id']}")
-    submission = request(
-        "POST",
-        "/reviewSubmissions",
-        json={
-            "data": {
-                "type": "reviewSubmissions",
-                "attributes": {"platform": "IOS"},
-                "relationships": {
-                    "app": {
-                        "data": {"type": "apps", "id": os.environ["ASC_APP_ID"]}
-                    }
-                },
-            }
-        },
-    )
-    submission_id = submission["data"]["id"]
-    print(f"Review submission created: {submission_id}")
-
-    item = request(
-        "POST",
-        "/reviewSubmissionItems",
-        json={
-            "data": {
-                "type": "reviewSubmissionItems",
-                "relationships": {
-                    "reviewSubmission": {
-                        "data": {"type": "reviewSubmissions", "id": submission_id}
+    submissions = get_review_submissions(os.environ["ASC_APP_ID"])
+    submissions_with_items = [submission for submission in submissions if submission["reviewItems"]]
+    if len(submissions_with_items) == 1:
+        submission_id = submissions_with_items[0]["id"]
+        print(f"Reusing review submission: {submission_id}")
+    elif len(submissions_with_items) == 0:
+        submission = request(
+            "POST",
+            "/reviewSubmissions",
+            json={
+                "data": {
+                    "type": "reviewSubmissions",
+                    "attributes": {"platform": "IOS"},
+                    "relationships": {
+                        "app": {
+                            "data": {"type": "apps", "id": os.environ["ASC_APP_ID"]}
+                        }
                     },
-                    "appStoreVersion": {
-                        "data": {"type": "appStoreVersions", "id": version_id}
+                }
+            },
+        )
+        submission_id = submission["data"]["id"]
+        print(f"Review submission created: {submission_id}")
+        item = request(
+            "POST",
+            "/reviewSubmissionItems",
+            json={
+                "data": {
+                    "type": "reviewSubmissionItems",
+                    "relationships": {
+                        "reviewSubmission": {
+                            "data": {"type": "reviewSubmissions", "id": submission_id}
+                        },
+                        "appStoreVersion": {
+                            "data": {"type": "appStoreVersions", "id": version_id}
+                        },
                     },
-                },
-            }
-        },
-    )
-    print(f"Review item created: {item['data']['id']}")
+                }
+            },
+        )
+        print(f"Review item created: {item['data']['id']}")
+    else:
+        ids = ", ".join(submission["id"] for submission in submissions_with_items)
+        raise SystemExit(f"Multiple review submissions contain items; refusing to guess: {ids}")
 
     submitted = request(
         "PATCH",
