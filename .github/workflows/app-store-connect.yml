@@ -1,0 +1,36 @@
+name: App Store Connect
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: Inspect or resubmit the rejected iOS version
+        required: true
+        default: inspect
+        type: choice
+        options:
+          - inspect
+          - resubmit
+
+jobs:
+  app-store-connect:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install App Store Connect client dependencies
+        run: python -m pip install --disable-pip-version-check "PyJWT[crypto]==2.10.1" requests==2.32.5
+
+      - name: Run App Store Connect action
+        env:
+          ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_APP_ID: "6759299977"
+        run: python scripts/app_store_connect.py "${{ inputs.action }}"
