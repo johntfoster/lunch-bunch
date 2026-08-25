@@ -183,8 +183,11 @@ def resubmit() -> None:
     ]
     if not valid_builds:
         raise SystemExit("No valid, unexpired builds are available for submission.")
-    latest_build = valid_builds[0]
-    if build["id"] != latest_build["id"]:
+    selected_build_is_valid = any(
+        candidate["id"] == build["id"] for candidate in valid_builds
+    )
+    if not selected_build_is_valid:
+        latest_build = valid_builds[0]
         request(
             "PATCH",
             f"/appStoreVersions/{version_id}",
