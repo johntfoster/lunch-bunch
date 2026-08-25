@@ -232,6 +232,20 @@ def resubmit() -> None:
         print(f"Selected latest valid build: {build['id']}")
         time.sleep(10)
 
+    request(
+        "PATCH",
+        f"/builds/{build['id']}",
+        json={
+            "data": {
+                "type": "builds",
+                "id": build["id"],
+                "attributes": {"usesNonExemptEncryption": False},
+            }
+        },
+    )
+    print("Confirmed exempt encryption usage for the selected build.")
+    time.sleep(10)
+
     print(f"Submitting iOS version {version_string} ({version_id}) with build {build['id']}")
     submissions = get_review_submissions(os.environ["ASC_APP_ID"])
     unresolved_submissions = [
