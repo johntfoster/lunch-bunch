@@ -72,10 +72,10 @@ def inspect() -> list[dict[str, Any]]:
     builds = list_all(
         f"/apps/{app_id}/builds",
         {
-            "sort": "-uploadedDate",
             "limit": "10",
         },
     )
+    builds.sort(key=lambda build: build["attributes"].get("uploadedDate", ""), reverse=True)
 
     print("iOS versions:")
     for version in versions:
