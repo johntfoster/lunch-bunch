@@ -72,6 +72,16 @@ def get_review_submissions(app_id: str) -> list[dict[str, Any]]:
     return submissions
 
 
+def get_builds(app_id: str) -> list[dict[str, Any]]:
+    builds = list_all(
+        f"/apps/{app_id}/builds",
+        {"limit": "200"},
+    )
+    builds = list({build["id"]: build for build in builds}.values())
+    builds.sort(key=lambda build: build["attributes"].get("uploadedDate", ""), reverse=True)
+    return builds
+
+
 def inspect() -> list[dict[str, Any]]:
     app_id = os.environ["ASC_APP_ID"]
     versions = list_all(
@@ -82,13 +92,7 @@ def inspect() -> list[dict[str, Any]]:
             "limit": "50",
         },
     )
-    builds = list_all(
-        f"/apps/{app_id}/builds",
-        {
-            "limit": "10",
-        },
-    )
-    builds.sort(key=lambda build: build["attributes"].get("uploadedDate", ""), reverse=True)
+    builds = get_builds(app_id)
     submissions = get_review_submissions(app_id)
     review_details = []
     for version in versions:
@@ -171,6 +175,35 @@ def resubmit() -> None:
 
     version_id = version["id"]
     version_string = version["attributes"].get("versionString")
+    valid_builds = [
+        candidate
+        for candidate in get_builds(os.environ["ASC_APP_ID"])
+        if candidate["attributes"].get("processingState") == "VALID"
+        and not candidate["attributes"].get("expired")
+    ]
+    if not valid_builds:
+        raise SystemExit("No valid, unexpired builds are available for submission.")
+    latest_build = valid_builds[0]
+    if build["id"] != latest_build["id"]:
+        request(
+            "PATCH",
+            f"/appStoreVersions/{version_id}",
+            json={
+                "data": {
+                    "type": "appStoreVersions",
+                    "id": version_id,
+                    "relationships": {
+                        "build": {
+                            "data": {"type": "builds", "id": latest_build["id"]}
+                        }
+                    },
+                }
+            },
+        )
+        build = {"id": latest_build["id"]}
+        print(f"Selected latest valid build: {build['id']}")
+        time.sleep(10)
+
     print(f"Submitting iOS version {version_string} ({version_id}) with build {build['id']}")
     submissions = get_review_submissions(os.environ["ASC_APP_ID"])
     submissions_with_items = [
@@ -183,36 +216,6 @@ def resubmit() -> None:
         existing_submission = submissions_with_items[0]
         submission_id = existing_submission["id"]
         print(f"Reusing review submission: {submission_id}")
-        rejected_items = [
-            item
-            for item in existing_submission["reviewItems"]
-            if item.get("attributes", {}).get("state") == "REJECTED"
-        ]
-        if len(rejected_items) != 1:
-            raise SystemExit(
-                f"Expected exactly one rejected review item; found {len(rejected_items)}."
-            )
-        rejected_item_id = rejected_items[0]["id"]
-        request("DELETE", f"/reviewSubmissionItems/{rejected_item_id}")
-        print(f"Removed rejected review item: {rejected_item_id}")
-        item = request(
-            "POST",
-            "/reviewSubmissionItems",
-            json={
-                "data": {
-                    "type": "reviewSubmissionItems",
-                    "relationships": {
-                        "reviewSubmission": {
-                            "data": {"type": "reviewSubmissions", "id": submission_id}
-                        },
-                        "appStoreVersion": {
-                            "data": {"type": "appStoreVersions", "id": version_id}
-                        },
-                    },
-                }
-            },
-        )
-        print(f"Replacement review item created: {item['data']['id']}")
     elif len(submissions_with_items) == 0:
         submission = request(
             "POST",
