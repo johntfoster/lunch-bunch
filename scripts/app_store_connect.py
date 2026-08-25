@@ -90,6 +90,14 @@ def inspect() -> list[dict[str, Any]]:
     )
     builds.sort(key=lambda build: build["attributes"].get("uploadedDate", ""), reverse=True)
     submissions = get_review_submissions(app_id)
+    review_details = []
+    for version in versions:
+        details = request(
+            "GET",
+            f"/appStoreVersions/{version['id']}/appStoreReviewDetail",
+        ).get("data")
+        if details:
+            review_details.append(details)
 
     print("iOS versions:")
     for version in versions:
@@ -119,10 +127,22 @@ def inspect() -> list[dict[str, Any]]:
     print("Review submissions:")
     for submission in submissions:
         attrs = submission["attributes"]
-        item_ids = ",".join(item["id"] for item in submission["reviewItems"]) or "none"
+        item_ids = ",".join(
+            f"{item['id']}:{item.get('attributes', {}).get('state')}"
+            for item in submission["reviewItems"]
+        ) or "none"
         print(
             f"- id={submission['id']} state={attrs.get('state')} "
             f"platform={attrs.get('platform')} items={item_ids}"
+        )
+
+    print("App Review details:")
+    for details in review_details:
+        attrs = details["attributes"]
+        print(
+            f"- id={details['id']} demoAccountRequired={attrs.get('demoAccountRequired')} "
+            f"demoAccountName={attrs.get('demoAccountName')} "
+            f"contactEmail={attrs.get('contactEmail')}"
         )
     return versions
 
