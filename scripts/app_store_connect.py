@@ -234,17 +234,45 @@ def resubmit() -> None:
 
     print(f"Submitting iOS version {version_string} ({version_id}) with build {build['id']}")
     submissions = get_review_submissions(os.environ["ASC_APP_ID"])
-    submissions_with_items = [
+    unresolved_submissions = [
         submission
         for submission in submissions
-        if submission["reviewItems"]
-        and submission["attributes"].get("state") != "COMPLETE"
+        if submission["attributes"].get("state") == "UNRESOLVED_ISSUES"
     ]
-    if len(submissions_with_items) == 1:
-        existing_submission = submissions_with_items[0]
-        submission_id = existing_submission["id"]
-        print(f"Reusing review submission: {submission_id}")
-    elif len(submissions_with_items) == 0:
+    if len(unresolved_submissions) > 1:
+        ids = ", ".join(submission["id"] for submission in unresolved_submissions)
+        raise SystemExit(f"Multiple unresolved submissions found; refusing to guess: {ids}")
+
+    if unresolved_submissions:
+        rejected_submission_id = unresolved_submissions[0]["id"]
+        request(
+            "PATCH",
+            f"/reviewSubmissions/{rejected_submission_id}",
+            json={
+                "data": {
+                    "type": "reviewSubmissions",
+                    "id": rejected_submission_id,
+                    "attributes": {"canceled": True},
+                }
+            },
+        )
+        print(f"Canceled unresolved review submission: {rejected_submission_id}")
+        time.sleep(10)
+
+    ready_drafts = [
+        submission
+        for submission in submissions
+        if submission["attributes"].get("state") == "READY_FOR_REVIEW"
+        and not submission["reviewItems"]
+    ]
+    if len(ready_drafts) > 1:
+        ids = ", ".join(submission["id"] for submission in ready_drafts)
+        raise SystemExit(f"Multiple empty review drafts found; refusing to guess: {ids}")
+
+    if ready_drafts:
+        submission_id = ready_drafts[0]["id"]
+        print(f"Reusing empty review submission: {submission_id}")
+    else:
         submission = request(
             "POST",
             "/reviewSubmissions",
@@ -262,6 +290,12 @@ def resubmit() -> None:
         )
         submission_id = submission["data"]["id"]
         print(f"Review submission created: {submission_id}")
+
+    draft_items = list_all(
+        f"/reviewSubmissions/{submission_id}/items",
+        {"limit": "50"},
+    )
+    if not draft_items:
         item = request(
             "POST",
             "/reviewSubmissionItems",
@@ -280,9 +314,7 @@ def resubmit() -> None:
             },
         )
         print(f"Review item created: {item['data']['id']}")
-    else:
-        ids = ", ".join(submission["id"] for submission in submissions_with_items)
-        raise SystemExit(f"Multiple review submissions contain items; refusing to guess: {ids}")
+        time.sleep(10)
 
     submitted = request(
         "PATCH",
