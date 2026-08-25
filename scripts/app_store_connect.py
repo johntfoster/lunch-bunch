@@ -180,8 +180,39 @@ def resubmit() -> None:
         and submission["attributes"].get("state") != "COMPLETE"
     ]
     if len(submissions_with_items) == 1:
-        submission_id = submissions_with_items[0]["id"]
+        existing_submission = submissions_with_items[0]
+        submission_id = existing_submission["id"]
         print(f"Reusing review submission: {submission_id}")
+        rejected_items = [
+            item
+            for item in existing_submission["reviewItems"]
+            if item.get("attributes", {}).get("state") == "REJECTED"
+        ]
+        if len(rejected_items) != 1:
+            raise SystemExit(
+                f"Expected exactly one rejected review item; found {len(rejected_items)}."
+            )
+        rejected_item_id = rejected_items[0]["id"]
+        request("DELETE", f"/reviewSubmissionItems/{rejected_item_id}")
+        print(f"Removed rejected review item: {rejected_item_id}")
+        item = request(
+            "POST",
+            "/reviewSubmissionItems",
+            json={
+                "data": {
+                    "type": "reviewSubmissionItems",
+                    "relationships": {
+                        "reviewSubmission": {
+                            "data": {"type": "reviewSubmissions", "id": submission_id}
+                        },
+                        "appStoreVersion": {
+                            "data": {"type": "appStoreVersions", "id": version_id}
+                        },
+                    },
+                }
+            },
+        )
+        print(f"Replacement review item created: {item['data']['id']}")
     elif len(submissions_with_items) == 0:
         submission = request(
             "POST",
