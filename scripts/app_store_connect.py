@@ -129,21 +129,58 @@ def resubmit() -> None:
     version_id = version["id"]
     version_string = version["attributes"].get("versionString")
     print(f"Submitting iOS version {version_string} ({version_id}) with build {build['id']}")
-    result = request(
+    submission = request(
         "POST",
-        "/appStoreVersionSubmissions",
+        "/reviewSubmissions",
         json={
             "data": {
-                "type": "appStoreVersionSubmissions",
+                "type": "reviewSubmissions",
+                "attributes": {"platform": "IOS"},
                 "relationships": {
-                    "appStoreVersion": {
-                        "data": {"type": "appStoreVersions", "id": version_id}
+                    "app": {
+                        "data": {"type": "apps", "id": os.environ["ASC_APP_ID"]}
                     }
                 },
             }
         },
     )
-    print(f"Submission created: {result.get('data', {}).get('id')}")
+    submission_id = submission["data"]["id"]
+    print(f"Review submission created: {submission_id}")
+
+    item = request(
+        "POST",
+        "/reviewSubmissionItems",
+        json={
+            "data": {
+                "type": "reviewSubmissionItems",
+                "relationships": {
+                    "reviewSubmission": {
+                        "data": {"type": "reviewSubmissions", "id": submission_id}
+                    },
+                    "appStoreVersion": {
+                        "data": {"type": "appStoreVersions", "id": version_id}
+                    },
+                },
+            }
+        },
+    )
+    print(f"Review item created: {item['data']['id']}")
+
+    submitted = request(
+        "PATCH",
+        f"/reviewSubmissions/{submission_id}",
+        json={
+            "data": {
+                "type": "reviewSubmissions",
+                "id": submission_id,
+                "attributes": {"submitted": True},
+            }
+        },
+    )
+    print(
+        f"Review submission state: "
+        f"{submitted.get('data', {}).get('attributes', {}).get('state')}"
+    )
 
 
 if __name__ == "__main__":
