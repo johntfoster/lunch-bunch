@@ -175,6 +175,31 @@ def resubmit() -> None:
 
     version_id = version["id"]
     version_string = version["attributes"].get("versionString")
+    review_details = request(
+        "GET",
+        f"/appStoreVersions/{version_id}/appStoreReviewDetail",
+    )["data"]
+    reviewer_password = os.environ.get("ASC_REVIEWER_PASSWORD")
+    if not reviewer_password:
+        raise SystemExit("ASC_REVIEWER_PASSWORD is not configured.")
+    request(
+        "PATCH",
+        f"/appStoreReviewDetails/{review_details['id']}",
+        json={
+            "data": {
+                "type": "appStoreReviewDetails",
+                "id": review_details["id"],
+                "attributes": {
+                    "demoAccountRequired": True,
+                    "demoAccountName": "lunchbunchappreview@gmail.com",
+                    "demoAccountPassword": reviewer_password,
+                },
+            }
+        },
+    )
+    print("Updated App Review demo account access.")
+    time.sleep(15)
+
     valid_builds = [
         candidate
         for candidate in get_builds(os.environ["ASC_APP_ID"])
