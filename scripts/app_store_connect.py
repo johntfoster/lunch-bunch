@@ -193,6 +193,14 @@ def resubmit() -> None:
                     "demoAccountRequired": True,
                     "demoAccountName": "lunchbunchappreview@gmail.com",
                     "demoAccountPassword": reviewer_password,
+                    "notes": (
+                        "On the launch screen, tap Sign in with Email, then use the "
+                        "demo account credentials provided above. Do not select Sign in "
+                        "with Google. The account opens the App Review Demo group with "
+                        "manager access to voting, results, history, restaurant settings, "
+                        "member management, and notification settings. Voting in the demo "
+                        "group closes at 11:59 PM America/Chicago."
+                    ),
                 },
             }
         },
