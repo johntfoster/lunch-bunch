@@ -3050,7 +3050,11 @@ async function approveMember(userId) {
     joinedAt: firebase.firestore.FieldValue.serverTimestamp()
   });
   await pendingRef.delete();
-  await db.collection('users').doc(userId).set({ selectedGroup: currentGroup }, { merge: true });
+  try {
+    await db.collection('users').doc(userId).set({ selectedGroup: currentGroup }, { merge: true });
+  } catch (e) {
+    console.log('[Members] Could not set approved user selectedGroup:', e.code || e.message);
+  }
 
   showToast(`Approved ${data.displayName || data.email}! ✅`);
   loadGroupMembers();
