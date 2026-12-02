@@ -87,3 +87,8 @@ https://github.com/johntfoster/lunch-bunch/actions/runs/46975412312
 Apple returned HTTP 403 with `FORBIDDEN.REQUIRED_AGREEMENTS_MISSING_OR_EXPIRED`: a required agreement is missing/expired, with a `/business` link. The account holder must inspect and accept the applicable agreement in App Store Connect Business and/or Apple Developer. No agreement was accepted by the agent. The precise agreement is not identified by this API response. This proves an API-access blocker, **not** the cause of the original review rejection.
 
 After the agreement issue is resolved, rerun the existing App Store Connect workflow with `action=inspect` (never `resubmit` merely for inspection), obtain the exact rejection and selected-build evidence, then complete clean-install physical-device tests. Production deployment, signed TestFlight distribution and review submission have not been performed in this continuation.
+
+
+### Authenticated browser agreement evidence
+
+The owner logged in to the Hamilton relay browser. App Store Connect Business explicitly identifies the **updated Apple Developer Program License Agreement** as requiring Account Holder review and acceptance at https://developer.apple.com/account before updating/submitting apps. Paid Apps Agreement is Active; Free Apps Agreement is Active (New Agreement Available). No agreement was accepted by the agent. This narrows the earlier generic API error to an actionable account-holder requirement.
