@@ -79,6 +79,35 @@ def verify():
     }
     print(json.dumps(checks, indent=2))
     if not all(checks.values()):
+        # Discover only the promised demo by name; do not log other groups or IDs.
+        candidates = []
+        next_page = ""
+        while True:
+            page = request(base + "groups?pageSize=100" + ("&pageToken=" + quote(next_page, safe="") if next_page else ""), token=token)
+            for item in page.get("documents", []):
+                data = {key: decode(value) for key, value in item.get("fields", {}).items()}
+                if data.get("name") == "App Review Demo":
+                    candidates.append((item["name"].split("/documents/", 1)[1], data))
+            next_page = page.get("nextPageToken")
+            if not next_page:
+                break
+        demo_checks = {"named_demo_group_unique": len(candidates) == 1}
+        if len(candidates) == 1:
+            demo_path, demo = candidates[0]
+            try:
+                demo_member = document(demo_path + "/members/" + quote(uid, safe=""))
+                demo_checks["named_demo_reviewer_member"] = demo_member.get("email") == email
+            except VerificationError:
+                demo_checks["named_demo_reviewer_member"] = False
+            demo_checks.update({
+                "named_demo_reviewer_manager": email in demo.get("managers", []),
+                "named_demo_active": demo.get("status") != "frozen",
+                "named_demo_restaurants_available": bool(demo.get("restaurants")),
+                "named_demo_close_time_matches": demo.get("settings", {}).get("votingCloseTime") == "23:59",
+                "named_demo_timezone_matches": demo.get("settings", {}).get("timezone") == "America/Chicago",
+                "profile_selects_named_demo": demo_path == group_path,
+            })
+        print(json.dumps(demo_checks, indent=2))
         raise VerificationError("Reviewer prerequisites incomplete; no documents or account configuration were changed.")
     return checks
 
