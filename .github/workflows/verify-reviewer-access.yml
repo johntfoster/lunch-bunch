@@ -1,0 +1,25 @@
+name: Verify reviewer access (no data writes)
+
+on:
+  push:
+    branches: [fix/app-review-login-access]
+    paths:
+      - .github/workflows/verify-reviewer-access.yml
+      - scripts/verify_reviewer_access.py
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  reviewer-access:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test isolated audit implementation
+        run: python3 -m unittest discover -s tests -p test_reviewer_access.py
+      - name: Verify dedicated review account (sign-in and document reads only)
+        env:
+          ASC_REVIEWER_PASSWORD: ${{ secrets.ASC_REVIEWER_PASSWORD }}
+        run: python3 scripts/verify_reviewer_access.py
