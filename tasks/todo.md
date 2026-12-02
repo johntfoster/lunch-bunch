@@ -11,4 +11,4 @@ No production deployment, account/data mutations, App Store submission, or exter
 
 ## Verification so far
 
-Ten isolated regression tests pass; all four Chrome layout viewports pass. Capacitor iOS sync succeeds with no tracked generated changes. Exact Apple rejection, live reviewer password/provider/member configuration, and physical-device login remain unverified. Unsigned hosted simulator verification is queued by the feature-branch push.
+Ten isolated regression tests pass; all four Chrome layout viewports pass. Capacitor iOS sync succeeds with no tracked generated changes. Exact Apple rejection and physical-device login remain unverified. Protected live audit proves password sign-in works and identifies a mismatched selectedGroup; the correct existing demo and reviewer permissions are ready. One-field selection repair is prepared but NOT applied because live writes were excluded by assignment. Unsigned hosted simulator verification is queued by the feature-branch push.

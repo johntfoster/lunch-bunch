@@ -52,3 +52,18 @@ Run its isolated tests without credentials/network:
 ```sh
 python3 -m unittest discover -s tests -p test_reviewer_access.py
 ```
+
+## Observed live configuration mismatch (2026-12-02)
+
+The existing protected GitHub reviewer password successfully authenticated. Reviewer profile/group/member reads succeeded. The selected group was active with restaurants, but it was **not** the group promised in review notes, and the reviewer was not a manager there. Its close time did not match the notes.
+
+Read-only discovery found exactly one **App Review Demo** group. The reviewer already has both membership and manager access there; the demo is active, has restaurants and matches 23:59 America/Chicago. The precise remaining live repair is the reviewer's `users/{uid}.selectedGroup` preference, not a password reset or privilege change.
+
+Evidence:
+
+- Initial acceptance failure: https://github.com/johntfoster/lunch-bunch/actions/runs/46964906735
+- Read-only discovery: https://github.com/johntfoster/lunch-bunch/actions/runs/46965149628
+
+No repair was applied during this investigation. The assigned write scope explicitly excluded live account/data changes. After specific authorization, the audit tool's **opt-in** `--restore-demo-selection` flag is a concrete one-field repair: it rechecks unique demo identity, current membership/manager status, active state, restaurants and promised settings, PATCHes only `selectedGroup` with an update mask, then confirms by GET. It refuses an incomplete/ambiguous demo. Five isolated tests cover default no-write behavior, exact one-field update, read-back and refusal without writes.
+
+The hosted workflow's manual `restore_demo_selection` input defaults to **false**. Push-triggered runs always remain read-only. Do not enable the restore input without authorization. This opt-in operation changes the preference only: no password/provider, group membership, manager list, subscription, voting settings, App Store metadata or review submission is changed.

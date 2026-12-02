@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Verify dedicated reviewer password auth and demo access without Firestore writes.
+"""Audit reviewer access read-only by default; opt-in restores only demo selection.
 
 Reads ASC_REVIEWER_PASSWORD from the environment; never prints credentials/tokens.
 A successful authentication has Firebase's normal sign-in bookkeeping effects.
 """
+import argparse
 import json
 import os
 from pathlib import Path
@@ -18,13 +19,13 @@ class VerificationError(Exception):
     pass
 
 
-def request(url, *, token=None, payload=None):
+def request(url, *, token=None, payload=None, method=None):
     headers = {"Content-Type": "application/json"}
     if token:
         headers["Authorization"] = "Bearer " + token
     data = json.dumps(payload).encode() if payload is not None else None
     try:
-        with urlopen(Request(url, data=data, headers=headers), timeout=20) as response:
+        with urlopen(Request(url, data=data, headers=headers, method=method), timeout=20) as response:
             return json.load(response)
     except HTTPError as error:
         # Do not dump response bodies, requests, headers, credentials, or tokens.
@@ -41,7 +42,7 @@ def decode(field):
     return next(iter(field.values()), None)
 
 
-def verify():
+def verify(*, restore_demo_selection=False):
     password = os.environ.get("ASC_REVIEWER_PASSWORD")
     if not password:
         raise VerificationError("ASC_REVIEWER_PASSWORD must be provided through a protected environment (not a command-line argument).")
@@ -108,13 +109,30 @@ def verify():
                 "profile_selects_named_demo": demo_path == group_path,
             })
         print(json.dumps(demo_checks, indent=2))
+        if restore_demo_selection:
+            ready = len(candidates) == 1 and all(value for key, value in demo_checks.items() if key != "profile_selects_named_demo")
+            if not ready:
+                raise VerificationError("Refusing repair: demo is not uniquely identifiable and fully ready. No data changed.")
+            # This is the only write, explicitly requested by the opt-in flag.
+            demo_id = demo_path.split("/", 1)[1]
+            request(base + "users/" + quote(uid, safe="") + "?updateMask.fieldPaths=selectedGroup", token=token,
+                    payload={"fields": {"selectedGroup": {"stringValue": demo_id}}}, method="PATCH")
+            confirmed = document("users/" + quote(uid, safe=""))
+            if confirmed.get("selectedGroup") != demo_id:
+                raise VerificationError("Selection write was attempted but read-back did not confirm it. Reinspect before retrying.")
+            print(json.dumps({"restored_demo_selection": True, "read_back_confirmed": True}))
+            return {"restored_demo_selection": True, "read_back_confirmed": True}
         raise VerificationError("Reviewer prerequisites incomplete; no documents or account configuration were changed.")
     return checks
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--restore-demo-selection", action="store_true",
+                        help="Explicitly restore ONLY reviewer profile.selectedGroup to the verified existing demo; requires authorization.")
+    args = parser.parse_args()
     try:
-        verify()
+        verify(restore_demo_selection=args.restore_demo_selection)
     except (VerificationError, KeyError, AttributeError, ValueError) as error:
         print(str(error) if isinstance(error, VerificationError) else "Unexpected service response; no credential details logged.", file=sys.stderr)
         sys.exit(1)

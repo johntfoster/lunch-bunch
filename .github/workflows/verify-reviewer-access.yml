@@ -1,4 +1,4 @@
-name: Verify reviewer access (no data writes)
+name: Reviewer access audit and opt-in selection restore
 
 on:
   push:
@@ -7,6 +7,12 @@ on:
       - .github/workflows/verify-reviewer-access.yml
       - scripts/verify_reviewer_access.py
   workflow_dispatch:
+    inputs:
+      restore_demo_selection:
+        description: Explicitly authorize restoring ONLY the reviewer selectedGroup to the verified demo
+        type: boolean
+        required: true
+        default: false
 
 permissions:
   contents: read
@@ -19,7 +25,13 @@ jobs:
       - uses: actions/checkout@v4
       - name: Test isolated audit implementation
         run: python3 -m unittest discover -s tests -p test_reviewer_access.py
-      - name: Verify dedicated review account (sign-in and document reads only)
+      - name: Audit reviewer account or explicitly restore demo selection
         env:
           ASC_REVIEWER_PASSWORD: ${{ secrets.ASC_REVIEWER_PASSWORD }}
-        run: python3 scripts/verify_reviewer_access.py
+          RESTORE_DEMO_SELECTION: ${{ github.event_name == 'workflow_dispatch' && inputs.restore_demo_selection || false }}
+        run: |
+          if [ "$RESTORE_DEMO_SELECTION" = "true" ]; then
+            python3 scripts/verify_reviewer_access.py --restore-demo-selection
+          else
+            python3 scripts/verify_reviewer_access.py
+          fi
