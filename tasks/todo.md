@@ -1,14 +1,18 @@
 # App Review login and reviewer access
 
-- [x] Inspect instructions, existing reviewer/email login, native config, and deployment triggers.
-- [x] Reproduce login layout and authenticated-startup failure modes.
-- [x] Fix login accessibility and recoverable startup failures; add regression checks.
-- [ ] Verify build/static assets and reviewer-access prerequisites without modifying production.
-- [ ] Commit/push feature branch only; report evidence and outstanding device/reviewer gates.
+- [x] Inspect app, deployment triggers, reviewer access and inherited feature branch.
+- [x] Fix login layout, accessible errors, recoverable startup and session cleanup.
+- [x] Verify 10 Node and 5 Python tests; browser layouts and isolated app flow pass.
+- [x] Verify hosted unsigned Release iOS simulator build/launch; inspect screenshot artifact.
+- [x] Commit/push initial feature changes without deploying production.
+- [x] Restore only reviewer selectedGroup to existing verified App Review Demo; confirm read-back.
+- [x] Independently rerun read-only live reviewer audit: all prerequisites pass.
+- [ ] Account holder: resolve Apple missing/expired agreement (HTTP 403).
+- [ ] Obtain exact rejection and verify App Store selected build after access is restored.
+- [ ] Physical-device clean-install email login and native Apple/Google tests.
+- [ ] Authorize and perform production/new signed-build rollout after remaining gates.
+- [ ] Submit corrected build and verified review instructions to Apple when authorized.
 
-## Scope
-No production deployment, account/data mutations, App Store submission, or external messaging. `main` deploys production automatically; this work uses a feature branch. Exact rejection text and current reviewer-account configuration are pending upstream evidence.
+## Evidence and scope
 
-## Verification so far
-
-Ten isolated regression tests pass; all four Chrome layout viewports pass. Capacitor iOS sync succeeds with no tracked generated changes. Exact Apple rejection and physical-device login remain unverified. Protected live audit proves password sign-in works and identifies a mismatched selectedGroup; the correct existing demo and reviewer permissions are ready. One-field selection repair is prepared but NOT applied because live writes were excluded by assignment. Unsigned hosted simulator verification is queued by the feature-branch push.
+See `docs/app-review-login.md` for run links and exact limitations. Current code is on `fix/app-review-login-access`; main is unchanged. Reviewer selection repair is complete, not pending. No password reset, privilege change, App Store metadata edit, agreement acceptance, production deployment, TestFlight upload or submission was performed in the continuation.

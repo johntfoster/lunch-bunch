@@ -64,6 +64,26 @@ Evidence:
 - Initial acceptance failure: https://github.com/johntfoster/lunch-bunch/actions/runs/46964906735
 - Read-only discovery: https://github.com/johntfoster/lunch-bunch/actions/runs/46965149628
 
-No repair was applied during this investigation. The assigned write scope explicitly excluded live account/data changes. After specific authorization, the audit tool's **opt-in** `--restore-demo-selection` flag is a concrete one-field repair: it rechecks unique demo identity, current membership/manager status, active state, restaurants and promised settings, PATCHes only `selectedGroup` with an update mask, then confirms by GET. It refuses an incomplete/ambiguous demo. Five isolated tests cover default no-write behavior, exact one-field update, read-back and refusal without writes.
+No repair was applied during the initial investigation (superseded by the continuation below). The assigned write scope explicitly excluded live account/data changes. After specific authorization, the audit tool's **opt-in** `--restore-demo-selection` flag is a concrete one-field repair: it rechecks unique demo identity, current membership/manager status, active state, restaurants and promised settings, PATCHes only `selectedGroup` with an update mask, then confirms by GET. It refuses an incomplete/ambiguous demo. Five isolated tests cover default no-write behavior, exact one-field update, read-back and refusal without writes.
 
 The hosted workflow's manual `restore_demo_selection` input defaults to **false**. Push-triggered runs always remain read-only. Do not enable the restore input without authorization. This opt-in operation changes the preference only: no password/provider, group membership, manager list, subscription, voting settings, App Store metadata or review submission is changed.
+
+
+## Continuation: reviewer configuration repaired (2026-12-02)
+
+Following the owner's instruction to continue fixing the app/reviewer access, the guarded one-field repair was applied on the feature branch. Only the reviewer profile's `selectedGroup` was updated to the already-existing, verified App Review Demo. The protected existing credential was used without disclosure; no password, membership, manager, subscription, or group settings changed.
+
+- Repair and read-back succeeded: https://github.com/johntfoster/lunch-bunch/actions/runs/46975339586
+- A separate subsequent **read-only** audit passed every prerequisite: https://github.com/johntfoster/lunch-bunch/actions/runs/46975459994
+- Independently confirmed successful browser and unsigned Release simulator checks: https://github.com/johntfoster/lunch-bunch/actions/runs/46963922941
+- Downloaded simulator/layout artifacts and visually inspected the simulator login screenshot: Apple, Google and Email controls and sign-in help are visible within the screen. This is not an expanded-keyboard or physical-device authentication test.
+- Reran 10 Node regression tests and 5 isolated Python tests locally: all pass. Verified no app/native/backend/config changes between verified source `9109969` and inherited feature HEAD `8967fa1`.
+
+### Current Apple-side blocker
+
+Read-only App Store Connect inspection failed before returning versions or selected builds:
+https://github.com/johntfoster/lunch-bunch/actions/runs/46975412312
+
+Apple returned HTTP 403 with `FORBIDDEN.REQUIRED_AGREEMENTS_MISSING_OR_EXPIRED`: a required agreement is missing/expired, with a `/business` link. The account holder must inspect and accept the applicable agreement in App Store Connect Business and/or Apple Developer. No agreement was accepted by the agent. The precise agreement is not identified by this API response. This proves an API-access blocker, **not** the cause of the original review rejection.
+
+After the agreement issue is resolved, rerun the existing App Store Connect workflow with `action=inspect` (never `resubmit` merely for inspection), obtain the exact rejection and selected-build evidence, then complete clean-install physical-device tests. Production deployment, signed TestFlight distribution and review submission have not been performed in this continuation.
