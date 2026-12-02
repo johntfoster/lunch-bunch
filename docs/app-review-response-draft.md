@@ -19,9 +19,9 @@ If you encounter any further access problem, please let us know which screen or 
 - [x] Existing protected password authenticates.
 - [x] Reviewer selects existing App Review Demo; active/restaurants/membership/manager/time settings verified live.
 - [x] Regression browser and unsigned simulator checks pass.
-- [ ] Corrected signed candidate uploads and finishes Apple processing.
+- [x] Corrected signed candidate 87 uploads and finishes Apple processing (VALID).
 - [ ] Clean-install physical iPhone and iPad email flow reaches usable demo; verify settings, voting, results, history, logout/relogin and keyboard layout.
 - [ ] Verify demo history/content and all claimed screens in the signed candidate; revise reply if any claim is not demonstrated.
-- [ ] Confirm ASC credential entry matches protected working value without disclosure.
+- [x] Confirm ASC credential entry matches protected working value without disclosure (protected run 46977856707).
 - [ ] New candidate is explicitly selected for version 1.0 (do not resubmit build 85/86).
 - [ ] Owner authorizes sending response and submitting review.

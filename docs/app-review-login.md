@@ -112,3 +112,31 @@ A response draft is in `docs/app-review-response-draft.md`. No reply, selected-b
 ### Agreement access restored
 
 After the owner's acceptance propagated, read-only ASC inspection succeeded: https://github.com/johntfoster/lunch-bunch/actions/runs/46977610891 . Version 1.0 remains REJECTED with build 85 selected; both old builds 85 and 86 report `expired=True` (TestFlight expiry). The agreement blocker is resolved, not pending. Signed candidate is build **87**, currently compiling. Apple rejection screenshot attachment download timed out; the detailed rejection text and device/build information were successfully read directly in the authenticated browser.
+
+
+### App Review credential entry verified
+
+Protected inspect run https://github.com/johntfoster/lunch-bunch/actions/runs/46977856707 succeeded and reported `reviewerPasswordMatchesProtected=True`. This compares Apple's stored demo password with the protected password already proven by the separate Firebase audit, without logging either value. No credential change was needed.
+
+
+### Signed candidate upload completed
+
+Build **1.0 (87)** from feature source `73fb68d19afec350eb2ab794b1c2435a7a682922` completed archive, IPA export and TestFlight upload successfully: https://github.com/johntfoster/lunch-bunch/actions/runs/46977063462 . Upload reported success at 21:49:53 UTC on December 2, 2026. Later feature commits modify inspection tooling/docs only, not the bundled app. Production Hosting/main remains unchanged and build 85 is still selected for review. Device acceptance is still unverified.
+
+
+ASC inspection https://github.com/johntfoster/lunch-bunch/actions/runs/46978872956 now lists build **87**, ID `66d2cddc-a0ee-4bc5-865d-6a7007884abf`, `expired=False`, `processingState=PROCESSING`. Upload is confirmed independently, but processing completion is not yet confirmed.
+
+
+Processing completed: https://github.com/johntfoster/lunch-bunch/actions/runs/46979138397 confirms build **87** has `processingState=VALID`, `expired=False`. Physical-device testing, selecting the new build for review and sending/submitting the response remain outstanding.
+
+
+### TestFlight setup and Apple upload-warning email
+
+Completed build 87's export-compliance questionnaire in the authenticated browser (None of the algorithms mentioned above); the Provide Export Compliance Information prompt disappeared on read-back. This is the only App Store build metadata mutation made; no review submission or response was sent. App-source review found no custom cryptographic implementation. Apple reference: https://developer.apple.com/documentation/security/complying-with-encryption-export-regulations .
+
+At the owner's request, read the Apple email in the existing Gmail account:
+- Message `1a238bd398f50719`, December 2, 2026 15:50 CST, subject “The uploaded build for Lunch Bunch - Group Voting has one or more issues.”
+- **ITMS-90725: SDK version issue**: build 87 uses iOS 26.2 SDK; Apple's notice says iOS 27 SDK/Xcode 27 or later becomes required starting **April 2027**. The email explicitly says delivery succeeded. This is a future requirement warning, not a current invalid build or the original September review rejection.
+- Newer TestFlight email at 15:57 CST (`1a238c2dca9de53d`) confirms 1.0 (87) is available to test. No email was sent by the agent.
+
+Current workflow selects latest-stable Xcode on macos-15 and verifies SDK major 26. Before April 2027, move to a runner with Xcode 27/iOS 27 available and update the SDK verification gate together; do not blindly change the SDK grep while the runner still uses Xcode 26.
