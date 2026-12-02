@@ -140,3 +140,20 @@ At the owner's request, read the Apple email in the existing Gmail account:
 - Newer TestFlight email at 15:57 CST (`1a238c2dca9de53d`) confirms 1.0 (87) is available to test. No email was sent by the agent.
 
 Current workflow selects latest-stable Xcode on macos-15 and verifies SDK major 26. Before April 2027, move to a runner with Xcode 27/iOS 27 available and update the SDK verification gate together; do not blindly change the SDK grep while the runner still uses Xcode 26.
+
+
+## Two-role demo configuration (owner authorized, 2026-12-02)
+
+Owner clarified one paying manager plus free members approved by that manager, and authorized preparing two accounts and reviewer notes.
+
+- Manager: `lunchbunchappreview@gmail.com` (existing identity and existing protected password retained).
+- Member: `lunchbunchappreview+member@gmail.com` (distinct Firebase Email/Password identity, distinct generated password). This is a plus-address alias; no new mailbox or email-provider account was required. The app does not require an email-verification message for password login.
+- Existing populated App Review Demo has **exactly one manager**. New member is not a manager, is already approved by a membership document written using the manager's token, selects that same group, and has no pending request. No manager list, payment/subscription entitlement or group voting settings were changed. Demo access does not prove sandbox purchase/renewal flows.
+- Credentials are stored only in protected GitHub secrets and Apple's private reviewer fields/notes. Member password is `ASC_REVIEWER_MEMBER_PASSWORD`; do not print/recover it into logs or Git.
+- Guarded provisioning: https://github.com/johntfoster/lunch-bunch/actions/runs/46982458063
+- Separate read-only two-role acceptance: https://github.com/johntfoster/lunch-bunch/actions/runs/46982568253
+- Private App Review notes updated and exact read-back verified: https://github.com/johntfoster/lunch-bunch/actions/runs/46982649541 . Primary manager credential fields were preserved; notes label BOTH roles, member credential and email-login steps. This was authorized metadata preparation, not an App Review reply or submission.
+- Eleven isolated Python tests pass, covering no-write default audit, guarded identity creation, manager-token membership approval, idempotency, refusal on extra manager/pending approval/missing credentials, and earlier selected-group repair tests.
+- Protected full-app live-browser check: https://github.com/johntfoster/lunch-bunch/actions/runs/46982814409 (SUCCESS). Both manager and member passed live email login, correct demo, expected settings role, logout/relogin and no-page-error checks. It performs real email logins, checks manager settings visibility by role, signs out/relogs in, and emits only booleans. No vote/purchase/email or approval-request trigger is performed; normal dedicated-user startup profile writes still occur. This is browser evidence, not a physical iOS-device test.
+
+Setup/audit commands are manual-only through the existing Reviewer access workflow `member_action`: `audit`, `provision`, `update-notes`, or `browser-audit`. Default `none` performs no dual-account provisioning or notes update. Do not regenerate/overwrite the member password secret after provisioning; a conflicting existing identity is deliberately not reset or taken over.

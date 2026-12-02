@@ -21,3 +21,15 @@ See `docs/app-review-login.md` for run links and exact limitations. Current code
 
 - [x] Complete build 87 export-compliance prompt; TestFlight availability email received.
 - [ ] Before April 2027: migrate CI runner/Xcode to iOS 27 SDK and update SDK verification (ITMS-90725).
+
+
+## Two-role demo follow-up
+
+- [x] Existing manager retained as sole manager of populated App Review Demo.
+- [x] Distinct email/password member created and pre-approved using manager credentials.
+- [x] Independent read-only authentication/selection/membership/role/pending-state checks pass for both accounts.
+- [x] Private App Review notes updated and verified with manager/member instructions and both credentials.
+- [x] Protected full-app live-browser role/login/logout/relogin verification passes for both accounts (46982814409).
+- [ ] Physical-device iPhone/iPad validation remains required; no App Review reply/submission sent.
+
+- [ ] Separately harden approval enforcement: repository `firestore.rules` currently permits any authenticated user to create member documents. Manager-written demo provisioning does not exercise that permissive path; deployed rules were not inspected or changed here.
