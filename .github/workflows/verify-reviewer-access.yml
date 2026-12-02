@@ -13,6 +13,11 @@ on:
         type: boolean
         required: true
         default: false
+      member_action:
+        description: Two-role demo action (provision and update-notes require owner authorization)
+        type: choice
+        default: none
+        options: [none, audit, provision, update-notes]
 
 permissions:
   contents: read
@@ -35,3 +40,22 @@ jobs:
           else
             python3 scripts/verify_reviewer_access.py
           fi
+
+      - uses: actions/setup-python@v5
+        if: github.event_name == 'workflow_dispatch' && inputs.member_action != 'none'
+        with:
+          python-version: '3.12'
+      - name: Install private review notes dependencies
+        if: github.event_name == 'workflow_dispatch' && inputs.member_action == 'update-notes'
+        run: python -m pip install --disable-pip-version-check "PyJWT[crypto]==2.10.1" requests==2.32.5
+      - name: Verify or configure two-role review demo
+        if: github.event_name == 'workflow_dispatch' && inputs.member_action != 'none'
+        env:
+          DEMO_ACTION: ${{ inputs.member_action }}
+          ASC_REVIEWER_PASSWORD: ${{ secrets.ASC_REVIEWER_PASSWORD }}
+          ASC_REVIEWER_MEMBER_PASSWORD: ${{ secrets.ASC_REVIEWER_MEMBER_PASSWORD }}
+          ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_APP_ID: '6759299977'
+        run: python scripts/reviewer_demo_roles.py "$DEMO_ACTION"
