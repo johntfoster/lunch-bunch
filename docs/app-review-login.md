@@ -92,3 +92,18 @@ After the agreement issue is resolved, rerun the existing App Store Connect work
 ### Authenticated browser agreement evidence
 
 The owner logged in to the Hamilton relay browser. App Store Connect Business explicitly identifies the **updated Apple Developer Program License Agreement** as requiring Account Holder review and acceptance at https://developer.apple.com/account before updating/submitting apps. Paid Apps Agreement is Active; Free Apps Agreement is Active (New Agreement Available). No agreement was accepted by the agent. This narrows the earlier generic API error to an actionable account-holder requirement.
+
+
+## Exact App Review evidence recovered (2026-12-02)
+
+Authenticated browser source: https://appstoreconnect.apple.com/apps/6759299977/distribution/reviewsubmissions/details/0ca96a48-060d-474b-9892-1173f35cfa41
+
+- Apple message dated September 2, 2026; Guideline **2.1(a), Information Needed**.
+- Reviewers could not access all/part of the app and require a fully verified/approved demo account with all account-type functionality and pre-populated content. A demo video alone does not suffice.
+- Reviewed version **1.0 (85)** on **iPhone 17 Pro Max** and **iPad Air 11-inch (M3)**.
+- Distribution page still selects build **85**, ID `d728d197-7f41-4ed9-89fa-84ffbd560c4d`. Email-login instructions and the dedicated reviewer account are already present; no metadata was edited.
+- Existing iOS workflow sets CFBundleVersion to GitHub run_number. Successful run 85 (`33403357768`) built source `01edf71c25d554c42fc125ef0b24644ba707a9a4`; it has email sign-in but not today's layout/startup fixes. Run 86 exists from September 3, but is also older than today's fixes. Do not simply resubmit either old build.
+- Owner reports agreement accepted. Rechecks `46976584853` and `46976854848` still failed; access restoration is not yet verified.
+- New signed candidate workflow manually started from feature source `73fb68d19afec350eb2ab794b1c2435a7a682922`: https://github.com/johntfoster/lunch-bunch/actions/runs/46977063462 . Its upload/processing/device tests are pending, not yet proven.
+
+A response draft is in `docs/app-review-response-draft.md`. No reply, selected-build change, metadata edit or App Review submission has been sent.
