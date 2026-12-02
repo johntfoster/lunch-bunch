@@ -29,7 +29,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Test isolated audit implementation
-        run: python3 -m unittest discover -s tests -p test_reviewer_access.py
+        run: python3 -m unittest discover -s tests -p 'test_reviewer*.py'
       - name: Audit reviewer account or explicitly restore demo selection
         env:
           ASC_REVIEWER_PASSWORD: ${{ secrets.ASC_REVIEWER_PASSWORD }}

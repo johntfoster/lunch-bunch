@@ -140,13 +140,21 @@ def run(action='audit'):
     if action == 'update-notes':
         import app_store_connect as asc
         import hmac
-        versions = asc.list_all('/apps/' + os.environ['ASC_APP_ID'] + '/appStoreVersions',
-                                {'filter[platform]': 'IOS', 'limit': '50'})
+        def private_request(method, path, **kwargs):
+            response = asc.requests.request(method, asc.BASE_URL + path,
+                                            headers={'Authorization': 'Bearer ' + asc.token(), 'Content-Type': 'application/json'},
+                                            timeout=30, **kwargs)
+            if not response.ok:
+                raise VerificationError(f'Private ASC request failed (HTTP {response.status_code}); no response body logged.')
+            return response.json()
+
+        versions = private_request('GET', '/apps/' + os.environ['ASC_APP_ID'] + '/appStoreVersions',
+                                   params={'filter[platform]': 'IOS', 'limit': '50'})['data']
         versions = [version for version in versions if version['attributes'].get('versionString') == '1.0'
                     and version['attributes'].get('appStoreState') in {'REJECTED', 'DEVELOPER_REJECTED', 'PREPARE_FOR_SUBMISSION'}]
         if len(versions) != 1:
             raise VerificationError('Expected one editable version 1.0; no review metadata changed.')
-        detail = asc.request('GET', '/appStoreVersions/' + versions[0]['id'] + '/appStoreReviewDetail')['data']
+        detail = private_request('GET', '/appStoreVersions/' + versions[0]['id'] + '/appStoreReviewDetail')['data']
         attrs = detail['attributes']
         if attrs.get('demoAccountName') != MANAGER_EMAIL or not hmac.compare_digest(attrs.get('demoAccountPassword') or '', manager_password):
             raise VerificationError('Primary ASC login differs from verified manager; no metadata changed.')
@@ -166,8 +174,8 @@ def run(action='audit'):
         if len(notes) > 4000:
             raise VerificationError('Notes exceed Apple limit; no metadata changed.')
         path = '/appStoreReviewDetails/' + detail['id']
-        asc.request('PATCH', path, json={'data': {'type': 'appStoreReviewDetails', 'id': detail['id'], 'attributes': {'notes': notes}}})
-        confirmed = asc.request('GET', path)['data']['attributes']
+        private_request('PATCH', path, json={'data': {'type': 'appStoreReviewDetails', 'id': detail['id'], 'attributes': {'notes': notes}}})
+        confirmed = private_request('GET', path)['data']['attributes']
         if confirmed.get('notes') != notes or confirmed.get('demoAccountName') != MANAGER_EMAIL:
             raise VerificationError('Review notes write attempted but read-back mismatch; inspect before retrying.')
         print(json.dumps({'private_review_notes_updated': True, 'both_roles_labelled': True, 'credentials_readback_confirmed': True}))
