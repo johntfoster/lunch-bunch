@@ -20,7 +20,7 @@ CHROME_PATH=/usr/bin/google-chrome npm run test:login-layout
 npx cap sync ios
 ```
 
-The layout check strips JavaScript/external fonts and exercises the shipped HTML/CSS at 320×568, 375×400, 667×375 and 1024×768. The Node tests execute the actual auth/startup functions with isolated Firebase/DOM fakes; they do not prove a live reviewer password works. `playwright-core` is locked in package.json/package-lock.json; browser binaries are supplied separately, not installed in the app.
+The browser check strips JavaScript/external fonts for layout checks at 320×568, 375×400, 667×375 and 1024×768; it also runs actual email keyboard submission with network-failure feedback. A separate full-app run replaces the Firebase SDK with an isolated fixture, then verifies reviewer voting, sign-out, profile failure and retry with no page errors. The fixture never contacts Firebase and accepts only artificial test credentials. The Node tests execute the actual auth/startup functions with isolated Firebase/DOM fakes; they do not prove a live reviewer password works. `playwright-core` is locked in package.json/package-lock.json; browser binaries are supplied separately, not installed in the app.
 
 The `Verify login (no distribution)` workflow runs these checks and an unsigned Release iOS simulator build/launch with short-retention screenshot/app/log artifacts. It never reads signing keys, uploads to TestFlight, or submits to review. `main` and `dev` pushes have deployment side effects in existing workflows; keep this work on its feature branch until a specific production deployment is authorized.
 
