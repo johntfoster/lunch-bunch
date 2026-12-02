@@ -107,3 +107,8 @@ Authenticated browser source: https://appstoreconnect.apple.com/apps/6759299977/
 - New signed candidate workflow manually started from feature source `73fb68d19afec350eb2ab794b1c2435a7a682922`: https://github.com/johntfoster/lunch-bunch/actions/runs/46977063462 . Its upload/processing/device tests are pending, not yet proven.
 
 A response draft is in `docs/app-review-response-draft.md`. No reply, selected-build change, metadata edit or App Review submission has been sent.
+
+
+### Agreement access restored
+
+After the owner's acceptance propagated, read-only ASC inspection succeeded: https://github.com/johntfoster/lunch-bunch/actions/runs/46977610891 . Version 1.0 remains REJECTED with build 85 selected; both old builds 85 and 86 report `expired=True` (TestFlight expiry). The agreement blocker is resolved, not pending. Signed candidate is build **87**, currently compiling. Apple rejection screenshot attachment download timed out; the detailed rejection text and device/build information were successfully read directly in the authenticated browser.

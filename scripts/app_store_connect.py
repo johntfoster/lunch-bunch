@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import hmac
 import os
 import sys
 import time
@@ -148,6 +149,12 @@ def inspect() -> list[dict[str, Any]]:
             f"demoAccountName={attrs.get('demoAccountName')} "
             f"contactEmail={attrs.get('contactEmail')}"
         )
+        # Compare in the protected runner; never print the password from either source.
+        supplied = os.environ.get("ASC_REVIEWER_PASSWORD")
+        stored = attrs.get("demoAccountPassword")
+        comparable = isinstance(stored, str) and bool(stored) and bool(supplied)
+        matches = hmac.compare_digest(stored, supplied) if comparable else None
+        print(f"  reviewerPasswordMatchesProtected={matches}")
     return versions
 
 

@@ -7,8 +7,9 @@
 - [x] Commit/push initial feature changes without deploying production.
 - [x] Restore only reviewer selectedGroup to existing verified App Review Demo; confirm read-back.
 - [x] Independently rerun read-only live reviewer audit: all prerequisites pass.
-- [ ] Account holder: resolve Apple missing/expired agreement (HTTP 403).
-- [ ] Obtain exact rejection and verify App Store selected build after access is restored.
+- [x] Account holder resolved updated Apple agreement; read-only API inspection succeeds.
+- [x] Obtain exact 2.1(a) rejection and verify selected build 85 predates fixes.
+- [ ] Complete signed TestFlight candidate build 87, then verify processing/device behavior.
 - [ ] Physical-device clean-install email login and native Apple/Google tests.
 - [ ] Authorize and perform production/new signed-build rollout after remaining gates.
 - [ ] Submit corrected build and verified review instructions to Apple when authorized.
