@@ -17,7 +17,7 @@ on:
         description: Two-role demo action (provision and update-notes require owner authorization)
         type: choice
         default: none
-        options: [none, audit, provision, update-notes]
+        options: [none, audit, provision, update-notes, browser-audit]
 
 permissions:
   contents: read
@@ -58,4 +58,28 @@ jobs:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_APP_ID: '6759299977'
-        run: python scripts/reviewer_demo_roles.py "$DEMO_ACTION"
+        run: |
+          if [ "$DEMO_ACTION" = "browser-audit" ]; then
+            python scripts/reviewer_demo_roles.py audit
+          else
+            python scripts/reviewer_demo_roles.py "$DEMO_ACTION"
+          fi
+
+      - uses: actions/setup-node@v4
+        if: github.event_name == 'workflow_dispatch' && inputs.member_action == 'browser-audit'
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install protected live browser check
+        if: github.event_name == 'workflow_dispatch' && inputs.member_action == 'browser-audit'
+        run: |
+          npm ci
+          npx playwright-core install --with-deps chromium
+      - name: Verify actual app email login and distinct demo roles
+        if: github.event_name == 'workflow_dispatch' && inputs.member_action == 'browser-audit'
+        env:
+          ASC_REVIEWER_PASSWORD: ${{ secrets.ASC_REVIEWER_PASSWORD }}
+          ASC_REVIEWER_MEMBER_PASSWORD: ${{ secrets.ASC_REVIEWER_MEMBER_PASSWORD }}
+        run: |
+          export CHROME_PATH=$(node -e "process.stdout.write(require('playwright-core').chromium.executablePath())")
+          node tests/reviewer-live-login.js
