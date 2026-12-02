@@ -40,6 +40,32 @@ class ReviewerAuditTests(unittest.TestCase):
         self.assertNotIn("fixture-token", output.getvalue())
         self.assertNotIn("reviewer@example.test", output.getvalue())
 
+    def test_wrong_selected_group_discovers_demo_without_identity_or_writes(self):
+        fields = {
+            "name": {"stringValue": "App Review Demo"},
+            "managers": {"arrayValue": {"values": [{"stringValue": "reviewer@example.test"}]}},
+            "restaurants": {"arrayValue": {"values": [{"stringValue": "test"}]}},
+            "settings": {"mapValue": {"fields": {"votingCloseTime": {"stringValue": "23:59"}, "timezone": {"stringValue": "America/Chicago"}}}}
+        }
+        responses = [
+            {"idToken": "fixture-token", "localId": "fixture-user"},
+            {"fields": {"selectedGroup": {"stringValue": "wrong-group"}}},
+            {"fields": {}},
+            {"fields": {"email": {"stringValue": "reviewer@example.test"}}},
+            {"documents": [{"name": "projects/test/databases/(default)/documents/groups/fixture-demo", "fields": fields}]},
+            {"fields": {"email": {"stringValue": "reviewer@example.test"}}}
+        ]
+        output = io.StringIO()
+        with patch.dict(os.environ, {"ASC_REVIEWER_PASSWORD": "fixture-password", "ASC_REVIEWER_EMAIL": "reviewer@example.test"}), patch.object(audit, "request", side_effect=responses) as service, contextlib.redirect_stdout(output):
+            with self.assertRaises(audit.VerificationError):
+                audit.verify()
+        self.assertIn('"profile_selects_named_demo": false', output.getvalue())
+        self.assertIn('"named_demo_reviewer_manager": true', output.getvalue())
+        self.assertNotIn("fixture-demo", output.getvalue())
+        self.assertNotIn("fixture-token", output.getvalue())
+        for call in service.call_args_list[1:]:
+            self.assertNotIn("payload", call.kwargs)
+
 
 if __name__ == "__main__":
     unittest.main()
