@@ -1335,6 +1335,8 @@ let userVote = null;
 let voteCounts = {};
 let firstVoteTime = {}; // restaurant name -> earliest vote timestamp (ms)
 let ballotUnsubscribe = null;
+let membershipUnsubscribe = null;
+let votingStatusInterval = null;
 let groupManagers = [];
 let groupSettings = { votingCloseTime: '11:50', timezone: 'America/Chicago' };
 let currentTab = 'vote';
@@ -1945,8 +1947,15 @@ document.addEventListener('focusin', function(e) {
   }
 });
 
-function logout() {
+function stopGroupListeners() {
   if (ballotUnsubscribe) { ballotUnsubscribe(); ballotUnsubscribe = null; }
+  if (extrasUnsubscribe) { extrasUnsubscribe(); extrasUnsubscribe = null; }
+  if (membershipUnsubscribe) { membershipUnsubscribe(); membershipUnsubscribe = null; }
+  if (votingStatusInterval) { clearInterval(votingStatusInterval); votingStatusInterval = null; }
+}
+
+function logout() {
+  stopGroupListeners();
   fcmToken = null;
   notifPrefs = { reminder: false, winner: false };
   auth.signOut();
@@ -1979,6 +1988,7 @@ async function withStartupTimeout(operation) {
 
 async function handleAuthStateChanged(user) {
   const attempt = ++authAttempt;
+  stopGroupListeners();
   const isCurrent = () => attempt === authAttempt;
   currentUser = user;
   currentGroup = null;
@@ -2060,6 +2070,7 @@ async function handleAuthStateChanged(user) {
   } catch (error) {
     if (!isCurrent()) return;
     ++authAttempt; // Ignore any timed-out startup work that later resolves.
+    stopGroupListeners();
     console.error('[Auth] Account startup failed:', error.code || error.message);
     currentGroup = null;
     document.getElementById('authStatus').textContent =
@@ -2327,7 +2338,8 @@ async function loadVotingScreen(isCurrent = () => !!currentUser) {
   }
 
   // Check status every minute
-  setInterval(updateVotingStatus, 60000);
+  if (votingStatusInterval) clearInterval(votingStatusInterval);
+  votingStatusInterval = setInterval(updateVotingStatus, 60000);
 }
 
 // Listen for membership changes (if removed, redirect to group select)
@@ -2335,7 +2347,8 @@ function listenToMembership() {
   if (!currentGroup || !currentUser) return;
   
   // Listen to current user's member document
-  db.collection('groups').doc(currentGroup).collection('members').doc(currentUser.uid)
+  if (membershipUnsubscribe) membershipUnsubscribe();
+  membershipUnsubscribe = db.collection('groups').doc(currentGroup).collection('members').doc(currentUser.uid)
     .onSnapshot(doc => {
       if (!doc.exists && !isManager()) {
         // User was removed and is not a manager

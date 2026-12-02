@@ -26,7 +26,7 @@ function startup(options = {}) {
     db: { collection: name => ({ doc: () => name === 'users' ? userRef : groupRef }) },
     firebase: { firestore: { FieldValue: { serverTimestamp: () => 'timestamp', delete: () => 'delete' } } },
     auth: { onAuthStateChanged: fn => callback = fn },
-    navigateToScreen: id => screen = id,
+    navigateToScreen: id => screen = id, stopGroupListeners: () => {},
     loadVotingScreen: async () => { calls.voting++; },
     initGroupSelectScreen: async () => { calls.groupSelect++; },
     showPendingState: () => {},
@@ -116,7 +116,7 @@ test('ordinary reviewer member can open an older group without writing manager s
   let writes = 0;
   let opened = false;
   const context = vm.createContext({
-    currentUser: user, currentGroup: 'demo', groupSettings: {},
+    currentUser: user, currentGroup: 'demo', groupSettings: {}, votingStatusInterval: null,
     document: { getElementById: () => ({}) },
     db: { collection: () => ({ doc: () => ({
       get: async () => ({ exists: true, data: () => ({ restaurants: [], managers: ['manager@example.test'] }) }),
@@ -131,4 +131,18 @@ test('ordinary reviewer member can open an older group without writing manager s
   await vm.runInContext('loadVotingScreen()', context);
   assert.equal(writes, 0);
   assert.equal(opened, true);
+});
+
+
+test('session cleanup stops all group listeners and status timer', () => {
+  const calls = [];
+  const context = vm.createContext({
+    ballotUnsubscribe: () => calls.push('ballots'), extrasUnsubscribe: () => calls.push('extras'),
+    membershipUnsubscribe: () => calls.push('membership'), votingStatusInterval: 42,
+    clearInterval: id => calls.push(id)
+  });
+  vm.runInContext(html.slice(html.indexOf('function stopGroupListeners()'), html.indexOf('function logout()')), context);
+  vm.runInContext('stopGroupListeners(); stopGroupListeners();', context);
+  assert.deepEqual(calls, ['ballots', 'extras', 'membership', 42]);
+  assert.equal(context.membershipUnsubscribe, null);
 });

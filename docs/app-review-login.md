@@ -5,6 +5,7 @@
 - Expanding email sign-in in a short viewport centered overflowing content above the scroll origin. In a 375×400 Chromium viewport the original logo top was −65.5 px. Login now uses a non-shrinking, safely centered scrollable content wrapper with safe-area padding.
 - Successful Firebase authentication did not mean successful app startup: rejected profile writes/reads escaped the async auth observer, and offline writes could wait indefinitely. Startup now has a visible account-opening state, bounded operations, Retry and Sign Out. Stale callbacks are ignored after auth changes.
 - A transient saved-group fetch failure cleared the selected group. Only confirmed stale membership now clears that preference; connectivity/permission failures preserve it for retry.
+- Auth changes/retries/sign-out now cancel existing group listeners and the voting-status interval so old sessions do not keep updating the next login.
 - Older groups without `settings` triggered a manager-only Firestore update even for ordinary members. Settings initialization now runs only for managers.
 - Email failures disappeared in a toast and all failures claimed bad credentials. Persistent accessible feedback now distinguishes network, throttling, disabled-provider/account and invalid-credential failures. Native form submission supports keyboard Enter without duplicate requests.
 
