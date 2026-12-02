@@ -4,3 +4,5 @@ android/
 *.log
 app-icon-options*
 functions/coverage/
+
+__pycache__/

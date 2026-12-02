@@ -1,0 +1,45 @@
+import contextlib
+import importlib.util
+import io
+import os
+from pathlib import Path
+import unittest
+from unittest.mock import patch
+
+spec = importlib.util.spec_from_file_location("reviewer_audit", Path(__file__).resolve().parents[1] / "scripts/verify_reviewer_access.py")
+audit = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(audit)
+
+
+class ReviewerAuditTests(unittest.TestCase):
+    def test_missing_password_fails_before_network(self):
+        with patch.dict(os.environ, {}, clear=True), patch.object(audit, "request") as service:
+            with self.assertRaises(audit.VerificationError):
+                audit.verify()
+            service.assert_not_called()
+
+    def test_success_outputs_only_checks_and_uses_no_write_requests(self):
+        responses = [
+            {"idToken": "fixture-token", "localId": "fixture-user"},
+            {"fields": {"selectedGroup": {"stringValue": "demo"}}},
+            {"fields": {
+                "name": {"stringValue": "App Review Demo"},
+                "managers": {"arrayValue": {"values": [{"stringValue": "reviewer@example.test"}]}},
+                "restaurants": {"arrayValue": {"values": [{"mapValue": {"fields": {"name": {"stringValue": "Test Tacos"}}}}]}},
+                "settings": {"mapValue": {"fields": {"votingCloseTime": {"stringValue": "23:59"}, "timezone": {"stringValue": "America/Chicago"}}}}
+            }},
+            {"fields": {"email": {"stringValue": "reviewer@example.test"}}}
+        ]
+        output = io.StringIO()
+        with patch.dict(os.environ, {"ASC_REVIEWER_PASSWORD": "fixture-password", "ASC_REVIEWER_EMAIL": "reviewer@example.test"}), patch.object(audit, "request", side_effect=responses) as service, contextlib.redirect_stdout(output):
+            self.assertTrue(all(audit.verify().values()))
+        self.assertEqual(service.call_count, 4)
+        for call in service.call_args_list[1:]:
+            self.assertNotIn("payload", call.kwargs)
+        self.assertNotIn("fixture-password", output.getvalue())
+        self.assertNotIn("fixture-token", output.getvalue())
+        self.assertNotIn("reviewer@example.test", output.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()

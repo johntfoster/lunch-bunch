@@ -36,3 +36,19 @@ Before claiming review-ready, independently verify all of the following using th
 6. Keep notes accurate: current script promises voting closes at **11:59 PM America/Chicago**, not unrestricted 24-hour voting. Verify the demo settings and membership; do not add an authentication bypass.
 
 No live account, App Store metadata, production deployment, purchase or submission is performed by these checks. Read-only inspection and successful auth may still cause the running app's normal profile/push writes; do not use a real account for isolated regression checks.
+
+## Protected reviewer audit CLI
+
+`scripts/verify_reviewer_access.py` uses only Python's standard library. With `ASC_REVIEWER_PASSWORD` injected by an authorized protected environment, run:
+
+```sh
+python3 scripts/verify_reviewer_access.py
+```
+
+Optional `ASC_REVIEWER_EMAIL` overrides the existing dedicated review address. Do not put either credential on the command line. The tool performs password authentication, then GETs the reviewer's profile, selected demo group, and member document under that user's permissions. It prints booleans only, never tokens/passwords, and fails if the group is not the promised App Review Demo or lacks membership/manager access, restaurants, active status, or the voting settings promised in review notes. It makes no Firestore writes or account-configuration changes. Authentication itself has Firebase's normal sign-in bookkeeping effects. It does not prove voting writes, App Store selected-build correctness, native provider login, or physical-device behavior.
+
+Run its isolated tests without credentials/network:
+
+```sh
+python3 -m unittest discover -s tests -p test_reviewer_access.py
+```
