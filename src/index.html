@@ -155,14 +155,18 @@
 
   /* ===== LOGIN ===== */
   #loginScreen {
-    justify-content: center;
+    justify-content: flex-start;
     align-items: center;
-    padding: 40px 24px;
+    padding: max(24px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom));
     background: radial-gradient(ellipse at 50% 30%, #2c2c2c 0%, #1a1a1a 60%, #111 100%);
     overflow-y: auto;
     touch-action: pan-y;
   }
 
+  .login-content { width: 100%; margin: auto 0; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; }
+  .auth-message { max-width: 300px; text-align: center; margin: 12px 0; }
+  #authRetry[hidden] { display: none; }
+  .login-btn:disabled { opacity: 0.65; cursor: wait; }
   .login-logo { width: 80px; height: 80px; margin-bottom: 12px; filter: drop-shadow(0 0 16px rgba(191,87,0,0.5)); }
   .login-logo img { width: 100%; height: 100%; }
 
@@ -228,13 +232,13 @@
     border: 1px solid #555;
     border-radius: 8px;
     background: #202020;
-    color: var(--text-light);
+    color: var(--text);
     font-family: 'Source Sans 3', sans-serif;
     font-size: 16px;
   }
   .login-email-form .login-btn { margin-bottom: 0; }
   .login-btn-email { background: var(--primary); color: #fff; border-color: var(--primary); }
-  .login-btn-email:hover { background: var(--primary-light); }
+  .login-btn-email:hover { background: var(--primary-dark); }
 
   /* ===== GROUP SELECT ===== */
   #groupScreen {
@@ -1092,6 +1096,7 @@
 
   <!-- LOGIN -->
   <div id="loginScreen" class="screen">
+    <div class="login-content">
     <div class="login-logo"><img src="splash-logo-120.png" alt="Lunch Bunch"></div>
     <div class="login-title">Lunch Bunch</div>
     <div class="login-tagline">Vote • Eat • Repeat</div>
@@ -1106,15 +1111,25 @@
       Sign in with Google
     </button>
 
-    <button class="login-btn login-btn-email" id="emailSignInToggle" onclick="toggleEmailSignIn()">
+    <button class="login-btn login-btn-email" id="emailSignInToggle" aria-expanded="false" aria-controls="emailSignInForm" onclick="toggleEmailSignIn()">
       Sign in with Email
     </button>
 
-    <div class="login-email-form" id="emailSignInForm">
-      <input id="emailSignInAddress" type="email" autocomplete="username" placeholder="Email address" aria-label="Email address">
-      <input id="emailSignInPassword" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">
-      <button class="login-btn login-btn-email" id="emailSignInSubmit" onclick="emailPasswordSignIn()">Sign In</button>
+    <form class="login-email-form" id="emailSignInForm" onsubmit="event.preventDefault(); emailPasswordSignIn();">
+      <input id="emailSignInAddress" type="email" autocomplete="username" inputmode="email" autocapitalize="none" spellcheck="false" required placeholder="Email address" aria-label="Email address">
+      <input id="emailSignInPassword" type="password" autocomplete="current-password" required placeholder="Password" aria-label="Password">
+      <button class="login-btn login-btn-email" id="emailSignInSubmit" type="submit">Sign In</button>
+    </form>
+    <p id="emailSignInError" class="auth-message" role="alert"></p>
+    <a href="support.html" style="color:var(--text-muted);">Sign-in help</a>
     </div>
+  </div>
+
+  <div id="authScreen" class="screen" style="justify-content:center;align-items:center;padding:24px;">
+    <h2>Lunch Bunch</h2>
+    <p id="authStatus" class="auth-message" role="status">Opening your account…</p>
+    <button id="authRetry" class="login-btn login-btn-email" onclick="handleAuthStateChanged(auth.currentUser)" hidden>Try Again</button>
+    <button class="login-btn" onclick="logout()">Sign Out</button>
   </div>
 
   <!-- GROUP SELECT -->
@@ -1815,11 +1830,14 @@ async function emailPasswordSignIn() {
   const emailInput = document.getElementById('emailSignInAddress');
   const passwordInput = document.getElementById('emailSignInPassword');
   const submitButton = document.getElementById('emailSignInSubmit');
+  if (submitButton.disabled) return;
+  const errorMessage = document.getElementById('emailSignInError');
+  errorMessage.textContent = '';
   const email = emailInput.value.trim();
   const password = passwordInput.value;
 
   if (!email || !password) {
-    showToast('Enter your email address and password.');
+    errorMessage.textContent = 'Enter your email address and password.';
     return;
   }
 
@@ -1830,16 +1848,18 @@ async function emailPasswordSignIn() {
     passwordInput.value = '';
   } catch (error) {
     console.error('Email sign-in error:', error.code);
-    showToast('Email sign-in failed. Check your email and password.', 5000);
+    const messages = {
+      'auth/network-request-failed': 'Unable to connect. Check your connection and try again.',
+      'auth/too-many-requests': 'Too many sign-in attempts. Please wait and try again.',
+      'auth/operation-not-allowed': 'Email sign-in is currently unavailable. Please contact support.',
+      'auth/user-disabled': 'This account is disabled. Please contact support.'
+    };
+    errorMessage.textContent = messages[error.code] || 'Unable to sign in. Check your email address and password.';
   } finally {
     submitButton.disabled = false;
     submitButton.textContent = 'Sign In';
   }
 }
-
-document.getElementById('emailSignInPassword').addEventListener('keydown', event => {
-  if (event.key === 'Enter') emailPasswordSignIn();
-});
 
 async function appleSignIn() {
   if (window.Capacitor && window.Capacitor.isNativePlatform()) {
@@ -1940,101 +1960,119 @@ auth.getRedirectResult().catch(err => {
 });
 
 // ===== AUTH STATE =====
-auth.onAuthStateChanged(async user => {
-  if (user) {
-    currentUser = user;
+let authAttempt = 0;
 
-    // Save/update user doc
+// Firestore writes may wait indefinitely while offline. Keep startup recoverable.
+async function withStartupTimeout(operation) {
+  let timer;
+  try {
+    return await Promise.race([
+      operation,
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(Object.assign(new Error('Connection timed out'), { code: 'startup/timeout' })), 15000);
+      })
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function handleAuthStateChanged(user) {
+  const attempt = ++authAttempt;
+  const isCurrent = () => attempt === authAttempt;
+  currentUser = user;
+  currentGroup = null;
+  if (!user) {
+    navigateToScreen('loginScreen');
+    return;
+  }
+
+  document.getElementById('authStatus').textContent = 'Opening your account…';
+  document.getElementById('authRetry').hidden = true;
+  navigateToScreen('authScreen');
+  try {
     const userRef = db.collection('users').doc(user.uid);
-    await userRef.set({
+    await withStartupTimeout(userRef.set({
       displayName: user.displayName || user.email,
       email: user.email,
       photoUrl: user.photoURL || '',
       createdAt: firebase.firestore.FieldValue.serverTimestamp()
-    }, { merge: true });
-
-    // Initialize RevenueCat
-    if (window.Capacitor && window.Capacitor.isNativePlatform()) {
-      try {
-        const { Purchases } = window.Capacitor.Plugins;
-        await Purchases.configure({ apiKey: 'appl_GMyaXtBHNNCJHzVvGcoWOXygFJv', appUserID: user.uid });
-      } catch (e) {
-        console.error('[RevenueCat] Configure error:', e);
-        showToast('[RC] Config error: ' + (e.message || JSON.stringify(e)), 5000);
-      }
-    }
-
-    // Initialize push notifications and load prefs
-    await loadNotifPrefs();
-    initPushNotifications(); // fire-and-forget (async token fetch)
-    loadPaywallPackages(); // preload subscription packages
-
-    // Handle ?approve= and ?deny= query params
-    const params = new URLSearchParams(window.location.search);
-    const approveParam = params.get('approve');
-    const denyParam = params.get('deny');
-    if (approveParam) {
-      try {
-        await handleApproval(approveParam);
-      } catch (e) {
-        console.error('Approval error:', e);
-        showToast('Approval error: ' + e.message, 5000);
-      }
-      window.history.replaceState({}, '', window.location.pathname);
-    } else if (denyParam) {
-      try {
-        await handleDenial(denyParam);
-      } catch (e) {
-        console.error('Denial error:', e);
-        showToast('Denial error: ' + e.message, 5000);
-      }
-      window.history.replaceState({}, '', window.location.pathname);
-    }
-
-    // Check for saved group
-    const userDoc = await userRef.get();
+    }, { merge: true }));
+    if (!isCurrent()) return;
+    const userDoc = await withStartupTimeout(userRef.get());
+    if (!isCurrent()) return;
     const savedGroup = userDoc.data()?.selectedGroup;
 
     if (savedGroup) {
-      currentGroup = savedGroup;
-      try {
-        // Verify membership (manager or approved member)
-        const groupDoc = await db.collection('groups').doc(savedGroup).get();
-        const managers = groupDoc.exists ? (groupDoc.data().managers || []) : [];
-        const memberDoc = await db.collection('groups').doc(savedGroup).collection('members').doc(user.uid).get();
-        if (managers.includes(user.email) || memberDoc.exists) {
-          loadVotingScreen();
+      const groupRef = db.collection('groups').doc(savedGroup);
+      const [groupDoc, memberDoc] = await withStartupTimeout(Promise.all([
+        groupRef.get(), groupRef.collection('members').doc(user.uid).get()
+      ]));
+      if (!isCurrent()) return;
+      const managers = groupDoc.exists ? (groupDoc.data().managers || []) : [];
+      if (groupDoc.exists && (managers.includes(user.email) || memberDoc.exists)) {
+        currentGroup = savedGroup;
+        await withStartupTimeout(loadVotingScreen(isCurrent));
+      } else {
+        const pendingDoc = await withStartupTimeout(groupRef.collection('pendingMembers').doc(user.uid).get());
+        if (!isCurrent()) return;
+        if (groupDoc.exists && pendingDoc.exists) {
+          currentGroup = savedGroup;
+          navigateToScreen('groupScreen');
+          showPendingState();
         } else {
-          // Check if pending
-          const pendingDoc = await db.collection('groups').doc(savedGroup).collection('pendingMembers').doc(user.uid).get();
-          if (pendingDoc.exists) {
-            currentGroup = savedGroup;
-            navigateToScreen('groupScreen');
-            showPendingState();
-          } else {
-            // Not a member anymore, clear savedGroup
-            await userRef.update({ selectedGroup: firebase.firestore.FieldValue.delete() });
-            navigateToScreen('groupScreen');
-            initGroupSelectScreen();
-          }
+          // Only clear a confirmed stale membership, not a transient network/permission failure.
+          await withStartupTimeout(userRef.update({ selectedGroup: firebase.firestore.FieldValue.delete() }));
+          if (!isCurrent()) return;
+          await withStartupTimeout(initGroupSelectScreen());
+          if (isCurrent()) navigateToScreen('groupScreen');
         }
-      } catch (error) {
-        // Permission denied - user not a member of this group (or group deleted)
-        console.log('[Auth] Saved group inaccessible:', error.code);
-        await userRef.update({ selectedGroup: firebase.firestore.FieldValue.delete() });
-        currentGroup = null;
-        navigateToScreen('groupScreen');
-        initGroupSelectScreen();
       }
     } else {
-      navigateToScreen('groupScreen');
-      initGroupSelectScreen();
+      await withStartupTimeout(initGroupSelectScreen());
+      if (isCurrent()) navigateToScreen('groupScreen');
     }
-  } else {
-    currentUser = null;
+    if (!isCurrent()) return;
+
+    // Optional integrations must not block access to the account.
+    loadNotifPrefs();
+    initPushNotifications();
+    if (window.Capacitor && window.Capacitor.isNativePlatform()) {
+      try {
+        const { Purchases } = window.Capacitor.Plugins;
+        await withStartupTimeout(Purchases.configure({ apiKey: 'appl_GMyaXtBHNNCJHzVvGcoWOXygFJv', appUserID: user.uid }));
+      } catch (error) {
+        console.error('[RevenueCat] Configure error:', error.code || error.message);
+      }
+    }
+    if (!isCurrent()) return;
+    loadPaywallPackages();
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('approve') || params.get('deny')) {
+      try {
+        if (params.get('approve')) await handleApproval(params.get('approve'));
+        else await handleDenial(params.get('deny'));
+      } catch (error) {
+        showToast('Unable to process the membership link. Please try again.', 5000);
+      }
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+  } catch (error) {
+    if (!isCurrent()) return;
+    ++authAttempt; // Ignore any timed-out startup work that later resolves.
+    console.error('[Auth] Account startup failed:', error.code || error.message);
     currentGroup = null;
-    navigateToScreen('loginScreen');
+    document.getElementById('authStatus').textContent =
+      'You are signed in, but we could not open your account. Check your connection and try again. If this continues, contact support.';
+    document.getElementById('authRetry').hidden = false;
+    navigateToScreen('authScreen');
   }
+}
+
+auth.onAuthStateChanged(handleAuthStateChanged, error => {
+  console.error('[Auth] Session initialization failed:', error.code);
+  navigateToScreen('loginScreen');
+  showToast('Unable to restore your session. Please sign in again.', 5000);
 });
 
 async function handleApproval(approveParam) {
@@ -2213,7 +2251,8 @@ let groupStatus = null; // Track current group status ('frozen' or null)
 let groupExpiresAt = null; // Track expiration date for frozen groups
 let groupDeleteAt = null; // Track deletion date for frozen groups
 
-async function loadVotingScreen() {
+async function loadVotingScreen(isCurrent = () => !!currentUser) {
+  if (!isCurrent()) return;
   navigateToScreen('votingScreen');
 
   const today = getCSTDateString();
@@ -2221,6 +2260,7 @@ async function loadVotingScreen() {
 
   // Load group data
   const groupDoc = await db.collection('groups').doc(currentGroup).get();
+  if (!isCurrent()) return;
   if (groupDoc.exists) {
     const data = groupDoc.data();
     document.getElementById('groupNameDisplay').textContent = data.name || currentGroup;
@@ -2237,7 +2277,7 @@ async function loadVotingScreen() {
       console.warn('Group has no managers:', currentGroup);
     }
     // Seed settings if not set
-    if (!data.settings) {
+    if (!data.settings && isManager()) {
       await db.collection('groups').doc(currentGroup).update({ settings: groupSettings });
     }
   } else {
@@ -2261,9 +2301,12 @@ async function loadVotingScreen() {
   // Load historical win counts for sorting
   await loadWinCounts();
 
+  if (!isCurrent()) return;
+
   // Auto-add manager as member if not already
   if (isManager()) {
     const memberDoc = await db.collection('groups').doc(currentGroup).collection('members').doc(currentUser.uid).get();
+    if (!isCurrent()) return;
     if (!memberDoc.exists) {
       await db.collection('groups').doc(currentGroup).collection('members').doc(currentUser.uid).set({
         email: currentUser.email,
@@ -2273,6 +2316,7 @@ async function loadVotingScreen() {
     }
   }
 
+  if (!isCurrent()) return;
   switchTab('vote');
   listenToBallots();
   listenToMembership();

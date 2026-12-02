@@ -1,0 +1,37 @@
+# Login and App Review verification
+
+## Confirmed code defects addressed
+
+- Expanding email sign-in in a short viewport centered overflowing content above the scroll origin. In a 375×400 Chromium viewport the original logo top was −65.5 px. Login now uses a non-shrinking, safely centered scrollable content wrapper with safe-area padding.
+- Successful Firebase authentication did not mean successful app startup: rejected profile writes/reads escaped the async auth observer, and offline writes could wait indefinitely. Startup now has a visible account-opening state, bounded operations, Retry and Sign Out. Stale callbacks are ignored after auth changes.
+- A transient saved-group fetch failure cleared the selected group. Only confirmed stale membership now clears that preference; connectivity/permission failures preserve it for retry.
+- Older groups without `settings` triggered a manager-only Firestore update even for ordinary members. Settings initialization now runs only for managers.
+- Email failures disappeared in a toast and all failures claimed bad credentials. Persistent accessible feedback now distinguishes network, throttling, disabled-provider/account and invalid-credential failures. Native form submission supports keyboard Enter without duplicate requests.
+
+These are verified defects, not a claim that any one is Apple's exact rejection cause. Exact rejection text is required to close that attribution.
+
+## Local checks
+
+```sh
+npm ci
+npm test
+CHROME_PATH=/usr/bin/google-chrome npm run test:login-layout
+npx cap sync ios
+```
+
+The layout check strips JavaScript/external fonts and exercises the shipped HTML/CSS at 320×568, 375×400, 667×375 and 1024×768. The Node tests execute the actual auth/startup functions with isolated Firebase/DOM fakes; they do not prove a live reviewer password works. `playwright-core` is locked in package.json/package-lock.json; browser binaries are supplied separately, not installed in the app.
+
+The `Verify login (no distribution)` workflow runs these checks and an unsigned Release iOS simulator build/launch with short-retention screenshot/app/log artifacts. It never reads signing keys, uploads to TestFlight, or submits to review. `main` and `dev` pushes have deployment side effects in existing workflows; keep this work on its feature branch until a specific production deployment is authorized.
+
+## Reviewer-access acceptance gate (protected live configuration)
+
+Before claiming review-ready, independently verify all of the following using the exact submitted build and App Store Connect credentials entry:
+
+1. Firebase project's Email/Password provider is enabled; the reviewer user is not disabled and actually has a password provider. A Gmail address is **not** proof the Google social-login route is appropriate.
+2. The protected `ASC_REVIEWER_PASSWORD` value matches the dedicated review account. Never copy it into Git, screenshots, logs or this document.
+3. The user's Firestore `selectedGroup` points to the demo group, the user UID has a member document, and the email has manager access if the review notes promise it. The account must not wait for approval or a real purchase.
+4. From a clean install, choose **Sign in with Email** and verify the demo group's voting, results, history and manager settings. Also verify invalid-password, offline/retry, sign-out/re-login and a small-screen keyboard flow.
+5. Verify Apple's selected build includes the email-login UI and these fixes. Hosting changes alone do not update the bundled Capacitor iOS app. Simulator startup is not proof of Apple/Google native-provider sign-in on a physical device.
+6. Keep notes accurate: current script promises voting closes at **11:59 PM America/Chicago**, not unrestricted 24-hour voting. Verify the demo settings and membership; do not add an authentication bypass.
+
+No live account, App Store metadata, production deployment, purchase or submission is performed by these checks. Read-only inspection and successful auth may still cause the running app's normal profile/push writes; do not use a real account for isolated regression checks.

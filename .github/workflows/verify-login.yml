@@ -1,0 +1,80 @@
+name: Verify login (no distribution)
+
+on:
+  push:
+    branches: [fix/app-review-login-access]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  login:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npx playwright-core install --with-deps chromium
+      - name: Verify login layouts
+        run: |
+          export CHROME_PATH=$(node -e "process.stdout.write(require('playwright-core').chromium.executablePath())")
+          npm run test:login-layout
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: login-layout-${{ github.sha }}
+          path: /tmp/lunch-bunch-login-375x400.png
+          retention-days: 7
+
+  ios-simulator:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx cap sync ios
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - name: Compile unsigned Release simulator app
+        run: |
+          set -o pipefail
+          xcodebuild build -project ios/App/App.xcodeproj -scheme App \
+            -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/derived" \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$RUNNER_TEMP/ios-build.log"
+      - name: Launch clean simulator
+        run: |
+          DEVICE_ID=$(xcrun simctl list devices available -j | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const d=Object.values(JSON.parse(s).devices).flat().find(x=>x.name.startsWith('iPhone'));if(!d)process.exit(1);process.stdout.write(d.udid)})")
+          xcrun simctl boot "$DEVICE_ID"
+          xcrun simctl bootstatus "$DEVICE_ID" -b
+          xcrun simctl install "$DEVICE_ID" "$RUNNER_TEMP/derived/Build/Products/Release-iphonesimulator/App.app"
+          xcrun simctl launch "$DEVICE_ID" com.johntfoster.lunchbunch
+          sleep 10
+          xcrun simctl spawn "$DEVICE_ID" launchctl list | grep com.johntfoster.lunchbunch
+          xcrun simctl io "$DEVICE_ID" screenshot "$RUNNER_TEMP/ios-login.png"
+          printf '%s\n' "${{ github.sha }}" > "$RUNNER_TEMP/source-sha.txt"
+      - name: Package simulator app
+        run: tar -czf "$RUNNER_TEMP/simulator-app.tar.gz" -C "$RUNNER_TEMP/derived/Build/Products/Release-iphonesimulator" App.app
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-simulator-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/ios-build.log
+            ${{ runner.temp }}/ios-login.png
+            ${{ runner.temp }}/source-sha.txt
+            ${{ runner.temp }}/simulator-app.tar.gz
+          retention-days: 7
